@@ -1,0 +1,103 @@
+# Ghorofa for Android
+
+**Build Nairobi, one floor at a time.** A falling-block building game where the city fights back.
+
+This is the native Android version of [Ghorofa](https://github.com/j-wincott/ghorofa) (play the web version at <https://ghorofa.vercel.app>). It has the same rules, districts, tricks and art, rebuilt in React Native so it runs as a real Android app.
+
+Free. No ads. No in-app purchases. No tracking. Works offline. Ghorofa is a Jwincott game, open source under the MIT License.
+
+
+<p>
+  <img src="docs/screenshots/language.png" width="200" alt="Choosing a language on first launch">
+  <img src="docs/screenshots/menu-kiswahili.png" width="200" alt="The menu in Kiswahili">
+  <img src="docs/screenshots/play.png" width="200" alt="Playing in the CBD">
+  <img src="docs/screenshots/settings.png" width="200" alt="Settings">
+</p>
+
+## How it is built
+
+| Part | Built with |
+|---|---|
+| App | [Expo](https://expo.dev) (React Native) |
+| Board, blocks and city scene | [React Native Skia](https://shopify.github.io/react-native-skia/) |
+| Sound and music | [react-native-audio-api](https://docs.swmansion.com/react-native-audio-api/): the same generated tones as the web game |
+| Saved progress | AsyncStorage, on the phone only |
+
+## Project layout
+
+| Path | What it is |
+|---|---|
+| `src/engine/constants.js` | Materials, shapes, tricks and districts. Most tuning happens here. |
+| `src/engine/game.js` | The rules: movement, locking, collapse, chains, tricks, menus. No drawing or sound, so it runs under Node too. |
+| `src/gfx/` | Drawing. `ctx2d.js` gives Skia the same drawing calls as a browser canvas, so the art code is copied from the web game. |
+| `src/ui/` | HUD, on-screen buttons, overlays and settings. |
+| `src/GameScreen.js` | The game loop, layout, touch gestures, Back button and pausing. |
+| `src/audio.js` | Sound effects and music. |
+| `scripts/test-engine.mjs` | Headless tests for the rules. |
+
+## Run it
+
+You need Node 20 or later, Java 17 and the Android SDK (Android Studio installs both).
+
+```bash
+npm install
+npm test             # rules tests, no phone needed
+npm run android      # builds, installs and opens it on an emulator or a plugged-in phone
+```
+
+This app uses native libraries, so it does not run in Expo Go. `npm run android` makes a development build. After the first build, `npm start` is enough while you change JavaScript.
+
+For a release build on a connected device:
+
+```bash
+npm run android:release
+```
+
+## Controls
+
+| Action | Touch (anywhere on screen) | Buttons |
+|---|---|---|
+| Move | Drag sideways; the piece follows your finger | ← → (hold to repeat) |
+| Rotate | Tap, or swipe up | ⟳ |
+| Lower | Drag down slowly | |
+| Drop | Flick down | Gold button |
+| Bribe kanjo | | KK, which appears while a kanjo is on site |
+| Pause | Back button, or the pause icon | |
+
+Leaving the app pauses the game and stops the sound.
+
+## What is new in the Android version
+
+- **Multi-floor clears have names.** Two floors at once is a Double storey, three is Ghorofa tatu (plus a kitu kidogo coin), and four is a Penthouse, with its own fanfare and a gold flash. The menu counts your penthouses.
+- **Bribes are a gamble.** One bribe in four is an undercover sting: the kanjo still leaves, but the fine costs you a finished floor.
+- **Name your building** from the menu. The name goes on your site sign and on your share card.
+- **Share my building**: when a district ends, share a picture of your building in its district with your score.
+- **The crane carries every finished floor** out of the board and sets it on top of your building, which gains the storey as it lands.
+- **Your building has a name from the start**, a random one like "Kamau Heights". Change it from the menu, or roll another with the dice.
+- **English, Kiswahili and Français.** Picked on first launch (the phone's language is preselected) and changeable in Settings. The Swahili game words stay in every language. All text is in `src/i18n.js`. The Kiswahili and French were written by Claude: have a native speaker read them before release.
+
+## Updates and reviews
+
+Both go through the Play Store, so nothing about the player leaves the phone (`src/updates.js`). Neither works in a debug build or a sideloaded APK; test them from an internal testing track.
+
+- **Ordinary releases** need nothing: Play updates the app on its own.
+- **Important releases** (a crash fix, a rule change) can force an update. Publish the release with an in-app update priority of **4 or 5**, and players get Google's full-screen "Update now" when they open the app. Play Console has no box for this: set `inAppUpdatePriority` on the release through the Play Developer API (for example with fastlane `upload_to_play_store(in_app_update_priority: 5)`). Background updates are deliberately not used, because one restarts the app the moment it downloads, which would end a game.
+- **Review prompt:** Google's own review card, asked once, 1.5 seconds after a player finishes their third district. Google decides whether it shows. Never add "rate us 5 stars" text around it: Play policy forbids steering reviews.
+
+## Play Store listing checklist
+
+- Target audience: **13 and over** (keeps the app out of the Families programme).
+- Data safety: **no data collected, no data shared.**
+- Privacy policy link: required even though nothing is collected. A short page at ghorofa.vercel.app/privacy is enough.
+
+## Keeping it in step with the web game
+
+The rules and art started as a copy of the web game's `game.js`. When you change a rule or a timing there, make the same change in `src/engine/` here, and run `npm test`.
+
+## Credits
+
+Ghorofa is a Jwincott game, built in Nairobi. Built with Claude, Anthropic's AI, which wrote much of the code alongside the Jwincott team.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
