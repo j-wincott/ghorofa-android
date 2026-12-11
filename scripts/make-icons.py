@@ -176,19 +176,20 @@ def save(img, path, size, mode='RGB'):
     print('wrote', os.path.relpath(path, os.path.dirname(ROOT)), size)
 
 
-bg = background(N)
-fg = skyline(N)
-full = bg.convert('RGBA')
-full.alpha_composite(fg)
+if __name__ == '__main__':
+    bg = background(N)
+    fg = skyline(N)
+    full = bg.convert('RGBA')
+    full.alpha_composite(fg)
 
-A = os.path.join(ROOT, 'assets')
-save(full, os.path.join(A, 'icon.png'), 1024)                  # app icon and Play Store (scaled to 512 there)
-save(fg, os.path.join(A, 'adaptive-icon.png'), 1024, 'RGBA')   # Android adaptive foreground
-save(bg, os.path.join(A, 'adaptive-background.png'), 1024)     # Android adaptive background
-save(full, os.path.join(A, 'play-store-icon.png'), 512)        # upload this one to Play Console
-if os.path.isdir(WEB):
-    W = os.path.join(WEB, 'assets')
-    save(full, os.path.join(W, 'icon-512.png'), 512)
-    save(full, os.path.join(W, 'icon-192.png'), 192)
-    save(full, os.path.join(W, 'icon-maskable-512.png'), 512)   # content already sits in the safe zone
-    save(full, os.path.join(W, 'apple-touch-icon.png'), 180)
+    A = os.path.join(ROOT, 'assets')
+    save(full, os.path.join(A, 'icon.png'), 1024)                  # app icon and Play Store (scaled to 512 there)
+    save(fg, os.path.join(A, 'adaptive-icon.png'), 1024, 'RGBA')   # Android adaptive foreground
+    save(bg, os.path.join(A, 'adaptive-background.png'), 1024)     # Android adaptive background
+    save(full, os.path.join(A, 'play-store-icon.png'), 512)        # upload this one to Play Console
+    if os.path.isdir(WEB):
+        W = os.path.join(WEB, 'assets')
+        save(full, os.path.join(W, 'icon-512.png'), 512)
+        save(full, os.path.join(W, 'icon-192.png'), 192)
+        save(full, os.path.join(W, 'icon-maskable-512.png'), 512)   # content already sits in the safe zone
+        save(full, os.path.join(W, 'apple-touch-icon.png'), 180)
