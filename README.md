@@ -86,6 +86,8 @@ Both go through the Play Store, so nothing about the player leaves the phone (`s
 
 ## Play Store listing checklist
 
+- Package name: **`com.jwincott.games.ghorofa`**. It is permanent once the first build is uploaded, so never change it in `app.json` after that.
+- Store listing: <https://play.google.com/store/apps/details?id=com.jwincott.games.ghorofa>
 - Target audience: **13 and over** (keeps the app out of the Families programme).
 - Data safety: **no data collected, no data shared.**
 - Privacy policy: <https://ghorofa.vercel.app/privacy> (required even though nothing is collected). Terms: <https://ghorofa.vercel.app/terms>.

@@ -10,7 +10,7 @@
     "backgroundColor": "#0c1726",
     "primaryColor": "#c5a46d",
     "android": {
-      "package": "com.jwincott.ghorofa",
+      "package": "com.jwincott.games.ghorofa",
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

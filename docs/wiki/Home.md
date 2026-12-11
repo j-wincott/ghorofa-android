@@ -6,7 +6,7 @@ Free, no ads, no tracking, works offline. In English, Kiswahili and Français. M
 
 ## Start here
 
-- **[Install and play](Install-and-play)**: getting the app, controls, and what is new on Android
+- **[Install and play](Install-and-play)**: getting the app from [Google Play](https://play.google.com/store/apps/details?id=com.jwincott.games.ghorofa), controls, and what is new on Android
 - **[Languages and translation](Languages-and-translation)**: changing language, and how to fix a translation
 - **[FAQ](FAQ)**: saving, sharing, sound, vibration, updates
 - **[Building from source](Building-from-source)**: run the app on your own phone or emulator

@@ -8,7 +8,7 @@ The Jwincott brand is not.
 - The name **Jwincott** and **Jwincott Group**.
 - The Jwincott logo and mark in `src/ui/jwincott-logo.js` and `src/ui/jwincott-mark.js`, and the app icons in `assets/`.
 - The Jwincott navy, cream and gold palette when used together with the name or logo to suggest an official Jwincott product.
-- The package name `com.jwincott.ghorofa`.
+- The package name `com.jwincott.games.ghorofa`.
 
 These remain the property of Jwincott Group Limited. They are included so the official app builds and runs from this repository.
 

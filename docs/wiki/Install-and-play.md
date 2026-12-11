@@ -2,7 +2,7 @@
 
 ## Getting the app
 
-Ghorofa is on its way to Google Play. Until then you can play the same game in your browser at <https://ghorofa.vercel.app>, or [build it yourself](Building-from-source).
+Get Ghorofa on [Google Play](https://play.google.com/store/apps/details?id=com.jwincott.games.ghorofa) (search for **Ghorofa**, by Jwincott; the package name is `com.jwincott.games.ghorofa`). If the listing is not open in your country yet, you can play the same game in your browser at <https://ghorofa.vercel.app>, or [build it yourself](Building-from-source).
 
 ## Controls
 
