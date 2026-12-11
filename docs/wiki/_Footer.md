@@ -1,0 +1,3 @@
+**Ghorofa** is a [Jwincott](https://jwincott.com) game, built in Nairobi · [Play on the web](https://ghorofa.vercel.app) · [Discuss](https://github.com/j-wincott/ghorofa-android/discussions) · [Report a problem](https://github.com/j-wincott/ghorofa-android/issues/new/choose) · [Contribute](https://github.com/j-wincott/ghorofa-android/blob/main/CONTRIBUTING.md) · [Privacy](https://ghorofa.vercel.app/privacy)
+
+Code under the [MIT License](https://github.com/j-wincott/ghorofa-android/blob/main/LICENSE). The Jwincott name and logo are [not included](https://github.com/j-wincott/ghorofa-android/blob/main/TRADEMARKS.md).

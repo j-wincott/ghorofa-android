@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Talk about the game
+    url: https://github.com/j-wincott/ghorofa-android/discussions
+    about: Ideas, questions and feedback that are not a bug
+  - name: The web version of Ghorofa
+    url: https://github.com/j-wincott/ghorofa/issues/new/choose
+    about: Problems with the game in a browser go here

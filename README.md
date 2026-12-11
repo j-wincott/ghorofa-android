@@ -88,11 +88,26 @@ Both go through the Play Store, so nothing about the player leaves the phone (`s
 
 - Target audience: **13 and over** (keeps the app out of the Families programme).
 - Data safety: **no data collected, no data shared.**
-- Privacy policy link: required even though nothing is collected. A short page at ghorofa.vercel.app/privacy is enough.
+- Privacy policy: <https://ghorofa.vercel.app/privacy> (required even though nothing is collected). Terms: <https://ghorofa.vercel.app/terms>.
 
 ## Keeping it in step with the web game
 
 The rules and art started as a copy of the web game's `game.js`. When you change a rule or a timing there, make the same change in `src/engine/` here, and run `npm test`.
+
+## Join in
+
+You do not need to write code to help. Playtesting on your phone, telling us where a district stopped being fun, and fixing the Kiswahili or French are all hugely useful.
+
+- **[Discussions](https://github.com/j-wincott/ghorofa-android/discussions)**: ideas, questions and feedback
+- **[Wiki](https://github.com/j-wincott/ghorofa-android/wiki)**: installing, controls, languages, building from source and how the app works
+- **[Issues](https://github.com/j-wincott/ghorofa-android/issues/new/choose)**: bug reports, translation fixes, balance feedback and ideas
+- **[CONTRIBUTING](CONTRIBUTING.md)**: how to set up and send a pull request. Please read the [code of conduct](CODE_OF_CONDUCT.md) too.
+
+The wiki's source is in [`docs/wiki/`](docs/wiki), so wiki changes can be suggested in a pull request.
+
+## Privacy and terms
+
+Ghorofa collects no personal data. Read the [privacy policy](https://ghorofa.vercel.app/privacy) and the [terms of use](https://ghorofa.vercel.app/terms); both are linked from the app's Settings. Security problems: see [SECURITY.md](SECURITY.md).
 
 ## Credits
 

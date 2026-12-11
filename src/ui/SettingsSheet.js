@@ -78,6 +78,15 @@ export function SettingsSheet({ visible, settings, onChange, onClose, onReset, l
           </Pressable>
           <Text style={s.promise}>{t('builtWithClaude')}</Text>
           <Text style={s.promise}>{t('promise')}</Text>
+          <View style={s.legal}>
+            <Pressable accessibilityRole="link" onPress={() => Linking.openURL('https://ghorofa.vercel.app/privacy')} hitSlop={10}>
+              <Text style={s.legalText}>{t('privacy')}</Text>
+            </Pressable>
+            <Text style={s.promise}>·</Text>
+            <Pressable accessibilityRole="link" onPress={() => Linking.openURL('https://ghorofa.vercel.app/terms')} hitSlop={10}>
+              <Text style={s.legalText}>{t('terms')}</Text>
+            </Pressable>
+          </View>
         </ScrollView>
       </View>
     </Modal>
@@ -129,5 +138,7 @@ const s = StyleSheet.create({
   credit: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 40, marginTop: 18 },
   creditText: { fontSize: 12, color: C.muted },
   creditB: { color: C.goldBright, fontWeight: '700', textDecorationLine: 'underline' },
+  legal: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 6, marginBottom: 8 },
+  legalText: { fontSize: 13, color: C.muted, textDecorationLine: 'underline' },
   promise: { fontSize: 12, color: C.muted, textAlign: 'center', marginTop: 2, marginBottom: 4 },
 });
