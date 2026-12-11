@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Ghorofa",
-    "slug": "ghorofa",
+    "slug": "ghorofa-build-nairobi",
     "version": "1.0.0",
     "description": "Build Nairobi, one floor at a time. A falling-block building game where the city fights back. Free, no ads, no tracking.",
     "orientation": "portrait",
@@ -14,7 +14,8 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0c1726"
+        "backgroundImage": "./assets/adaptive-background.png",
+        "backgroundColor": "#14243a"
       },
       "permissions": [
         "android.permission.VIBRATE"
@@ -34,8 +35,8 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/icon.png",
-          "imageWidth": 160,
+          "image": "./assets/adaptive-icon.png",
+          "imageWidth": 220,
           "backgroundColor": "#0c1726"
         }
       ],
@@ -48,6 +49,12 @@
         }
       ],
       "expo-localization"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6cf7da96-53f3-4ec4-8753-1b822d9fe6a0"
+      }
+    },
+    "owner": "smartjef"
   }
 }

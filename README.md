@@ -76,6 +76,22 @@ Leaving the app pauses the game and stops the sound.
 - **Your building has a name from the start**, a random one like "Kamau Heights". Change it from the menu, or roll another with the dice.
 - **English, Kiswahili and Français.** Picked on first launch (the phone's language is preselected) and changeable in Settings. The Swahili game words stay in every language. All text is in `src/i18n.js`. The Kiswahili and French were written by Claude: have a native speaker read them before release.
 
+## Building for Google Play
+
+The app is linked to an EAS project (`extra.eas.projectId` in `app.json`), and `eas.json` has three build profiles:
+
+```bash
+eas build --platform android --profile production   # an .aab for Play, built in the cloud
+eas build --platform android --profile preview      # an .apk to install on a phone and test
+eas submit --platform android --profile production  # send the latest build to Play's internal testing track
+```
+
+EAS counts the version code up by itself on every production build (`appVersionSource: remote`). The very first upload to Play has to be done by hand in Play Console; `eas submit` works after that, once a Google service account key is set up.
+
+## Icons
+
+`python3 scripts/make-icons.py` draws every icon, for this app and the web game: a Nairobi skyline at sunset, built from the game's blocks, with a gold piece falling into the last gap. Upload `assets/play-store-icon.png` (512 × 512) as the Play Store icon.
+
 ## Updates and reviews
 
 Both go through the Play Store, so nothing about the player leaves the phone (`src/updates.js`). Neither works in a debug build or a sideloaded APK; test them from an internal testing track.
