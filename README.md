@@ -83,7 +83,7 @@ The app is linked to an EAS project (`extra.eas.projectId` in `app.json`), and `
 ```bash
 eas build --platform android --profile production   # an .aab for Play, built in the cloud
 eas build --platform android --profile preview      # an .apk to install on a phone and test
-eas submit --platform android --profile production  # send the latest build to Play's internal testing track
+eas submit --platform android --profile production  # send the latest build to Play's production track
 ```
 
 EAS counts the version code up by itself on every production build (`appVersionSource: remote`). The very first upload to Play has to be done by hand in Play Console; `eas submit` works after that, once a Google service account key is set up.
