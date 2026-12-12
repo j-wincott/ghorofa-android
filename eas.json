@@ -20,7 +20,7 @@
   },
   "submit": {
     "production": {
-      "android": { "track": "internal" }
+      "android": { "track": "production" }
     }
   }
 }
