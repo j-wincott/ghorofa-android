@@ -15,6 +15,7 @@ import { shareResult } from './share';
 import { checkForImportantUpdate, maybeAskForReview } from './updates';
 import { NameSheet } from './ui/NameSheet';
 import { drawBoard, drawNext } from './gfx/board';
+import { createFx } from './gfx/fx';
 import { recordPicture } from './gfx/ctx2d';
 import { Hud, NEXT_SIZE } from './ui/Hud';
 import { Controls } from './ui/Controls';
@@ -77,7 +78,7 @@ export default function GameScreen({ store, lang, onLanguage }) {
   // ---------- sizes ----------
   const cell = stage ? Math.max(10, Math.floor(Math.min((stage.w - 2) / COLS, (stage.h - 2) / ROWS))) : 0;
   const S = Math.round(cell * DPR);
-  const sprites = useMemo(() => (S ? buildSprites(S) : []), [S]);
+  const sprites = useMemo(() => (S ? buildSprites(S) : null), [S]);
   const bg = useMemo(() => (S ? buildBg(S) : null), [S]);
   const board = stage && cell
     ? { left: stage.x + (stage.w - COLS * cell) / 2, top: stage.y + (stage.h - ROWS * cell) / 2, width: COLS * cell, height: ROWS * cell }
@@ -87,19 +88,19 @@ export default function GameScreen({ store, lang, onLanguage }) {
   const [sceneImg, setSceneImg] = useState(null);
   const boardKey = board ? [board.left, board.top, board.width, board.height].join(',') : '';
   useEffect(() => {
-    if (!board || !root.w || !sprites.length) return;
+    if (!board || !root.w || !sprites) return;
     const d = g.district();
     setSign(buildingName);
     setSceneImg(renderScene({
       W: Math.round(root.w * SCENE_DPR), H: Math.round(root.h * SCENE_DPR), k: SCENE_DPR, board,
-      district: d, level: g.level, floors: d.endless ? g.totalFloors : g.floors, sprites,
+      district: d, level: g.level, floors: d.endless ? g.totalFloors : g.floors, storeys: g.storeys, sprites,
     }));
     // board is described by boardKey
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sceneVersion, root.w, root.h, boardKey, sprites, g, buildingName, lang]);
 
   const nextPicture = useMemo(
-    () => (sprites.length && g.next ? recordPicture(NEXT_SIZE, NEXT_SIZE, (c) => drawNext(c, NEXT_SIZE, g.next, sprites, SHAPES)) : null),
+    () => (sprites && g.next ? recordPicture(NEXT_SIZE, NEXT_SIZE, (c) => drawNext(c, NEXT_SIZE, g.next, sprites, SHAPES)) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [nextVersion, sprites, g],
   );
@@ -121,8 +122,10 @@ export default function GameScreen({ store, lang, onLanguage }) {
   }, [boardKey, S, cell, g]);
   env.current = { S, sprites, bg, site };
   const active = useRef(true);
+  const fx = useRef(null);
+  if (!fx.current) fx.current = createFx();
   useEffect(() => {
-    let raf = 0, last = 0;
+    let raf = 0, last = 0, frames = 0;
     const frame = (now) => {
       raf = requestAnimationFrame(frame);
       const dt = last ? Math.min(50, now - last) : 16;
@@ -139,8 +142,12 @@ export default function GameScreen({ store, lang, onLanguage }) {
       } else if (shakeX.value || shakeY.value) {
         shakeX.value = 0; shakeY.value = 0;
       }
-      if (g.overlay && g.state !== 'paused') return; // the board is hidden behind menus
-      const env2 = { S: e.S, sprites: e.sprites, bg: e.bg, ghost: settings.current.ghost, site: e.site };
+      // paint the block sprites ahead of time, behind the menus, with gaps so that the menu still answers a tap
+      const menu = !!g.overlay;
+      if (menu && ++frames % 10 === 0) e.sprites.warm();
+      if (menu && g.state !== 'paused') return; // the board is hidden behind menus
+      const view = fx.current.update(g, now);
+      const env2 = { S: e.S, sprites: e.sprites, bg: e.bg, ghost: settings.current.ghost, site: e.site, view, fx: fx.current };
       boardPic.value = recordPicture(COLS * e.S, ROWS * e.S, (c) => drawBoard(c, g, env2, now));
     };
     raf = requestAnimationFrame(frame);
@@ -330,6 +337,7 @@ export default function GameScreen({ store, lang, onLanguage }) {
             shareResult({
               district: d, level: g.level, score: g.score, name: buildingName, sprites,
               floors: d.endless ? g.totalFloors : g.floors,
+              storeys: g.storeys,
               finished: g.state === 'levelup',
             });
           }}

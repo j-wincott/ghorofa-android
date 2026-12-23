@@ -1,108 +1,137 @@
-// Block sprites and the board background, drawn once per cell size.
-// The pattern code is the web game's makeSprite(), unchanged.
-import { MATERIALS, COLS, ROWS } from '../engine/constants';
+// Block sprites and the board background. Each sprite is one face of one cell. All
+// of a material's sprites are painted together, on one sheet, and then kept: what
+// costs time is copying a picture back from the GPU, so there is one copy, not thirty.
+import { MATERIALS, COLS, ROWS, RUBBLE, MUD } from '../engine/constants';
 import { renderToImage } from './ctx2d';
-import { shade } from './util';
+import { paintMaterial } from './materials';
+import { BARE, drawBay, drawSlab } from './bays';
 
-function makeSprite(mat, cheap, S) {
-  return renderToImage(S, S, (g) => {
-    const b = Math.max(1, Math.round(S * 0.09));
-    const grad = g.createLinearGradient(0, 0, S, S);
-    grad.addColorStop(0, shade(mat.color, 0.12));
-    grad.addColorStop(1, shade(mat.color, -0.14));
-    g.fillStyle = grad;
-    g.fillRect(0, 0, S, S);
-    g.strokeStyle = 'rgba(0,0,0,.28)';
-    g.lineWidth = Math.max(1, S * 0.05);
-    g.beginPath();
-    switch (mat.pattern) {
-      case 'stone':
-        g.moveTo(0, S / 2); g.lineTo(S, S / 2);
-        g.moveTo(S / 2, 0); g.lineTo(S / 2, S / 2);
-        g.moveTo(S / 4, S / 2); g.lineTo(S / 4, S);
-        g.moveTo(S * 0.75, S / 2); g.lineTo(S * 0.75, S);
-        break;
-      case 'mabati':
-        for (let i = 1; i < 5; i++) { g.moveTo(S * i / 5, 0); g.lineTo(S * i / 5, S); }
-        break;
-      case 'brick':
-        for (let i = 1; i < 3; i++) { g.moveTo(0, S * i / 3); g.lineTo(S, S * i / 3); }
-        g.moveTo(S / 2, 0); g.lineTo(S / 2, S / 3);
-        g.moveTo(S / 4, S / 3); g.lineTo(S / 4, S * 2 / 3);
-        g.moveTo(S * 0.75, S / 3); g.lineTo(S * 0.75, S * 2 / 3);
-        g.moveTo(S / 2, S * 2 / 3); g.lineTo(S / 2, S);
-        break;
-      case 'container':
-        for (let i = 1; i < 4; i++) { g.moveTo(S * i / 4, b * 2); g.lineTo(S * i / 4, S - b * 2); }
-        break;
-      case 'steel':
-        g.moveTo(b, b); g.lineTo(S - b, S - b);
-        g.moveTo(S - b, b); g.lineTo(b, S - b);
-        break;
-      case 'wood':
-        g.moveTo(0, S * 0.3); g.lineTo(S, S * 0.36);
-        g.moveTo(0, S * 0.62); g.lineTo(S, S * 0.56);
-        g.moveTo(0, S * 0.8); g.lineTo(S, S * 0.84);
-        break;
-      case 'rubble':
-        g.moveTo(0, S * 0.4); g.lineTo(S * 0.35, S * 0.55); g.lineTo(S * 0.6, S * 0.3); g.lineTo(S, S * 0.5);
-        g.moveTo(S * 0.35, S * 0.55); g.lineTo(S * 0.45, S);
-        g.moveTo(S * 0.6, S * 0.3); g.lineTo(S * 0.7, 0);
-        break;
-      default: break;
+export const DEPTH = 0.2; // how far blocks reach back into the board, in cells
+export const JOINED = 10; // a bay with neighbours on both sides
+export const FRONT = 0, TOP = 1, SIDE = 2;
+
+const CEMENT = { color: '#b9b3a6', pattern: 'slab' };
+const BODA = 9;
+
+function paintSprite(g, mat, face, mask, cheap, S, D) {
+  const h = face === TOP ? D : face === SIDE ? S + D : S;
+  const loose = mat === RUBBLE || mat === MUD; // fallen stuff: no window, no floor
+  // every bay has a concrete deck on top, ready for the next floor
+  const skin = mat === BARE || (face === TOP && !loose) ? CEMENT : MATERIALS[mat];
+  if (face === FRONT && !loose) {
+    // the wall is painted with its piece's edges; cracks go over the window too, faintly
+    paintMaterial(g, skin, { S, D, face, mask, cheap });
+    if (cheap) g.globalAlpha = 0.55;
+    drawBay(g, mat, S);
+    g.globalAlpha = 1;
+    drawSlab(g, S);
+  } else {
+    paintMaterial(g, skin, { S, D, face, mask, cheap });
+    if (face === SIDE && !loose) { // the slab's end
+      g.fillStyle = 'rgba(126,122,116,1)';
+      g.beginPath(); g.moveTo(0, h - S * 0.13); g.lineTo(D, h - S * 0.13 - D); g.lineTo(D, h - D); g.lineTo(0, h); g.fill();
     }
-    g.stroke();
-    if (mat.pattern === 'glass') {
-      g.fillStyle = 'rgba(255,255,255,.22)';
-      g.fillRect(b * 2, b * 2, S - b * 4, S - b * 4);
-      g.fillStyle = 'rgba(255,255,255,.35)';
-      g.beginPath();
-      g.moveTo(b * 2, S * 0.6); g.lineTo(S * 0.6, b * 2); g.lineTo(S * 0.8, b * 2); g.lineTo(b * 2, S * 0.8);
-      g.fill();
-    }
-    if (mat.pattern === 'boda') {
-      g.fillStyle = '#2a2a2a';
-      g.beginPath();
-      g.arc(S * 0.3, S * 0.68, S * 0.16, 0, 6.3);
-      g.arc(S * 0.72, S * 0.68, S * 0.16, 0, 6.3);
-      g.fill();
-      g.fillRect(S * 0.28, S * 0.42, S * 0.46, S * 0.12);
-      g.fillStyle = '#d6402f';
-      g.fillRect(S * 0.4, S * 0.24, S * 0.2, S * 0.2);
-    }
-    g.fillStyle = 'rgba(255,255,255,.32)';
-    g.fillRect(0, 0, S, b); g.fillRect(0, 0, b, S);
-    g.fillStyle = 'rgba(0,0,0,.34)';
-    g.fillRect(0, S - b, S, b); g.fillRect(S - b, 0, b, S);
-    if (cheap) {
-      g.fillStyle = 'rgba(236,232,220,.62)';
-      g.fillRect(0, 0, S, S);
-      g.strokeStyle = 'rgba(40,30,30,.75)';
-      g.lineWidth = Math.max(1, S * 0.06);
-      g.beginPath();
-      g.moveTo(S * 0.2, 0); g.lineTo(S * 0.42, S * 0.35); g.lineTo(S * 0.3, S * 0.6); g.lineTo(S * 0.55, S);
-      g.moveTo(S * 0.42, S * 0.35); g.lineTo(S * 0.8, S * 0.45);
-      g.stroke();
+  }
+}
+
+const GAP = 2; // clear pixels between sprites, so none picks up its neighbour's edge
+
+/** Every face of one material, for every way its cells can join. */
+function makeSheet(mat, cheap, S, D) {
+  const cuts = new Map(), list = [];
+  const fw = S + D + GAP, W = fw * 6; // rows of six, with room for the widest face
+  let x = 0, y = 0;
+  const place = (face, mask, w, h, row) => {
+    if (x + w > W) { x = 0; y += row + GAP; }
+    const cut = { sheet: null, x, y, w, h };
+    cuts.set(face * 16 + mask, cut);
+    list.push([cut, face, mask]);
+    x += w + GAP;
+  };
+  for (let k = 0; k < 16; k++) place(FRONT, k, S, S, S);
+  x = 0; y += S + GAP;
+  for (let k = 0; k < 16; k++) if (!(k & 1)) place(TOP, k, S + D, D, D); // hidden when something is on top
+  x = 0; y += D + GAP;
+  for (let k = 0; k < 16; k++) if (!(k & 2)) place(SIDE, k, D, S + D, S + D);
+  const sheet = renderToImage(W, y + S + D, (g) => {
+    for (const [cut, face, mask] of list) {
+      g.save();
+      g.translate(cut.x, cut.y);
+      paintSprite(g, mat, face, mask, cheap, S, D);
+      g.restore();
     }
   });
+  for (const [cut] of list) cut.sheet = sheet;
+  return cuts;
 }
 
-/** sprites[material][cheap ? 1 : 0] */
+/** Which sides of cell x,y carry on into the same piece: 1 top, 2 right, 4 bottom, 8 left. */
+export function shapeMask(m, x, y) {
+  const at = (cx, cy) => !!(m[cy] && m[cy][cx]);
+  return (at(x, y - 1) ? 1 : 0) | (at(x + 1, y) ? 2 : 0) | (at(x, y + 1) ? 4 : 0) | (at(x - 1, y) ? 8 : 0);
+}
+
+/**
+ * The sprites for one cell size.
+ * `get` paints a missing material on the spot; `warm` paints the next one the game
+ * is bound to need, and is called behind menus so none is painted in mid-play.
+ */
 export function buildSprites(S) {
-  return MATERIALS.map((m) => [makeSprite(m, false, S), makeSprite(m, true, S)]);
+  const D = Math.max(2, Math.round(S * DEPTH));
+  const sheets = new Map();
+  const sheetOf = (mat, cheap) => {
+    const key = mat * 2 + (cheap ? 1 : 0);
+    let cuts = sheets.get(key);
+    if (!cuts) { cuts = makeSheet(mat, cheap, S, D); sheets.set(key, cuts); }
+    return cuts;
+  };
+  const queue = [];
+  for (const cheap of [false, true]) for (let mat = 0; mat < BODA; mat++) queue.push([mat, cheap]);
+  queue.push([BODA, false], [BARE, false], [RUBBLE, false], [MUD, false]);
+  return {
+    S, D,
+    get: (mat, face, mask, cheap) => sheetOf(mat, cheap).get(face * 16 + mask),
+    /** Paints one more material; false once they are all done. */
+    warm() {
+      if (queue.length) sheetOf(...queue.shift());
+      return queue.length > 0;
+    },
+  };
 }
 
-// the board itself is dark glass over the scene, with a faint grid
+// the board is a dark shaft in front of the scene: smoked glass, with faint setting-out lines
 export function buildBg(S) {
   const W = COLS * S, H = ROWS * S;
   return renderToImage(W, H, (g) => {
-    g.fillStyle = 'rgba(8,14,24,.86)';
+    const v = g.createLinearGradient(0, 0, 0, H);
+    v.addColorStop(0, 'rgba(7,12,20,.80)');
+    v.addColorStop(0.55, 'rgba(8,13,22,.70)');
+    v.addColorStop(1, 'rgba(6,10,17,.66)');
+    g.fillStyle = v;
     g.fillRect(0, 0, W, H);
-    g.strokeStyle = 'rgba(255,255,255,.055)';
-    g.lineWidth = 1;
+    // the sides fall into shade
+    for (const [x0, x1] of [[0, S * 1.1], [W, W - S * 1.1]]) {
+      const e = g.createLinearGradient(x0, 0, x1, 0);
+      e.addColorStop(0, 'rgba(0,0,0,.42)');
+      e.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = e;
+      g.fillRect(Math.min(x0, x1), 0, S * 1.1, H);
+    }
+    g.strokeStyle = 'rgba(255,255,255,.05)';
+    g.lineWidth = Math.max(1, S * 0.012);
     g.beginPath();
-    for (let x = 1; x < COLS; x++) { g.moveTo(x * S + 0.5, 0); g.lineTo(x * S + 0.5, H); }
-    for (let y = 1; y < ROWS; y++) { g.moveTo(0, y * S + 0.5); g.lineTo(W, y * S + 0.5); }
+    for (let x = 1; x < COLS; x++) { g.moveTo(x * S, 0); g.lineTo(x * S, H); }
+    for (let y = 1; y < ROWS; y++) { g.moveTo(0, y * S); g.lineTo(W, y * S); }
     g.stroke();
   });
+}
+
+/**
+ * One finished floor, w x h at x,y: ten joined bays on one slab. The crane carries
+ * this and the building is made of it, so a floor looks the same all the way up.
+ * @param {number[]} row  materials, -1 where the floor was left as bare frame (rubble and mud are too)
+ */
+export function drawStorey(g, sprites, row, x, y, w, h) {
+  const cw = w / row.length;
+  row.forEach((mat, i) => g.drawImage(sprites.get(mat < 0 || mat === RUBBLE || mat === MUD ? BARE : mat, FRONT, JOINED, false), x + i * cw, y, cw + 0.5, h + 0.5));
 }

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Ghorofa",
     "slug": "ghorofa-build-nairobi",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Build Nairobi, one floor at a time. A falling-block building game where the city fights back. Free, no ads, no tracking.",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

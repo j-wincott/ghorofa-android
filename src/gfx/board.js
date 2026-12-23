@@ -1,7 +1,29 @@
 // Draws the board each frame: blocks, the falling piece, and every trick.
-// Drawing code copied from the web game's draw(), drawCell() and drawStork().
+// The rules of what is shown when follow the web game's draw(); the look is this app's own.
 import { COLS, ROWS, TRICKS } from '../engine/constants';
 import { LIFT_MS, LIFT_HOLD_MS } from '../engine/game';
+import { FRONT, TOP, SIDE, shapeMask, drawStorey } from './sprites';
+import { recordPicture } from './ctx2d';
+import { drawHook, drawMatatu, drawStork } from './props';
+
+/** Steel props under every overhang, standing on whatever is below, as on a real site. */
+function drawProps(g, grid, S, D, H) {
+  for (let x = 0; x < COLS; x++) for (let y = 1; y < ROWS; y++) {
+    if (grid[y][x] || !grid[y - 1][x]) continue;
+    let end = y;
+    while (end < ROWS && !grid[end][x]) end++;
+    const top = y * S, foot = end < ROWS ? end * S - D * 0.45 : H;
+    for (const at of [0.24, 0.76]) {
+      const px = (x + at) * S, mid = top + (foot - top) * 0.45;
+      g.fillStyle = '#3c4249'; g.fillRect(px - S * 0.036, top, S * 0.072, foot - top);
+      g.fillStyle = '#8b939c'; g.fillRect(px - S * 0.026, top, S * 0.026, foot - top);
+      g.fillStyle = '#a8662f'; g.fillRect(px - S * 0.055, mid, S * 0.11, S * 0.07); // the collar that sets its height
+      g.fillStyle = '#6b737c'; g.fillRect(px - S * 0.11, top, S * 0.22, S * 0.045); g.fillRect(px - S * 0.11, foot - S * 0.045, S * 0.22, S * 0.045);
+    }
+  }
+}
+
+let stackPicture = null, stackKey = '', stackOf = null;
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const easeInOut = (v) => (v < 0.5 ? 2 * v * v : 1 - (-2 * v + 2) ** 2 / 2);
@@ -12,7 +34,7 @@ const lerpRect = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), w: 
 /**
  * @param {import('./ctx2d').Ctx2D} ctx
  * @param {ReturnType<import('../engine/game').createGame>} game
- * @param {{S:number, sprites:any[], bg:any, ghost:boolean}} env
+ * @param {{S:number, sprites:any, bg:any, ghost:boolean, view?:{x:number,y:number}|null, fx?:any}} env  view: where to draw the falling piece
  * @param {number} now  milliseconds
  */
 export function drawBoard(ctx, game, env, now) {
@@ -21,29 +43,27 @@ export function drawBoard(ctx, game, env, now) {
   const grid = game.grid, T = game.tricks, state = game.state, fullRows = game.fullRows, piece = game.piece;
   const collides = game.collides, has = game.has;
 
-  function drawCell(c, x, y) {
-    ctx.drawImage(sprites[c.mat][c.cheap ? 1 : 0], x * S, y * S);
-    if (c.illegal) {
-      ctx.strokeStyle = '#ff3b30';
-      ctx.lineWidth = Math.max(2, S * 0.1);
-      ctx.beginPath();
-      ctx.moveTo(x * S + S * 0.2, y * S + S * 0.2); ctx.lineTo(x * S + S * 0.8, y * S + S * 0.8);
-      ctx.moveTo(x * S + S * 0.8, y * S + S * 0.2); ctx.lineTo(x * S + S * 0.2, y * S + S * 0.8);
-      ctx.stroke();
+  const D = sprites.D;
+  // two cells are one component when they were set as the same piece
+  const same = (c, x, y) => {
+    if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return false;
+    const o = grid[y][x];
+    return !!o && !!c.id && o.id === c.id && o.mat === c.mat && o.cheap === c.cheap;
+  };
+  const maskOf = (c, x, y) => (same(c, x, y - 1) ? 1 : 0) | (same(c, x + 1, y) ? 2 : 0) | (same(c, x, y + 1) ? 4 : 0) | (same(c, x - 1, y) ? 8 : 0);
+  function drawIllegal(g, x, y) {
+    // the county's red spray paint
+    const X = x * S, Y = y * S;
+    g.lineCap = 'round';
+    for (const [color, width] of [['rgba(120,0,0,.55)', 0.2], ['#ff3b30', 0.12]]) {
+      g.strokeStyle = color;
+      g.lineWidth = Math.max(2, S * width);
+      g.beginPath();
+      g.moveTo(X + S * 0.22, Y + S * 0.24); g.lineTo(X + S * 0.78, Y + S * 0.78);
+      g.moveTo(X + S * 0.80, Y + S * 0.20); g.lineTo(X + S * 0.22, Y + S * 0.80);
+      g.stroke();
     }
-  }
-  function drawStork(x, y, flap) {
-    const u = S * 0.5;
-    ctx.fillStyle = '#23262d';
-    ctx.beginPath();
-    ctx.moveTo(x - u * 2.4, y - u * flap); ctx.lineTo(x, y - u * 0.2); ctx.lineTo(x + u * 2.4, y - u * flap); ctx.lineTo(x, y + u * 0.5);
-    ctx.fill();
-    ctx.fillStyle = '#e9e6df';
-    ctx.beginPath(); ctx.ellipse(x, y + u * 0.2, u * 0.7, u * 0.45, 0, 0, 6.3); ctx.fill();
-    ctx.fillStyle = '#d98a8a';
-    ctx.beginPath(); ctx.arc(x + u * 0.8, y - u * 0.3, u * 0.3, 0, 6.3); ctx.fill();
-    ctx.fillStyle = '#c9b68a';
-    ctx.beginPath(); ctx.moveTo(x + u, y - u * 0.4); ctx.lineTo(x + u * 2.1, y); ctx.lineTo(x + u, y - u * 0.1); ctx.fill();
+    g.lineCap = 'butt';
   }
 
   ctx.drawImage(bg, 0, 0);
@@ -83,10 +103,36 @@ export function drawBoard(ctx, game, env, now) {
     ctx.stroke();
   }
 
-  for (let y = 0; y < ROWS; y++) {
-    const row = grid[y];
-    for (let x = 0; x < COLS; x++) if (row[x]) drawCell(row[x], x, y);
+  // the settled stack is recorded once and replayed until something in it changes
+  let key = S + '';
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const c = grid[y][x];
+    key += c ? ',' + (c.id || 0) + '.' + c.mat + (c.cheap ? 'c' : '') + (c.illegal ? 'x' : '') : ',';
   }
+  if (stackKey !== key || stackOf !== sprites) {
+    stackPicture = recordPicture(W, H, (g) => {
+      for (let y = 0; y < ROWS; y++) {
+        // tops and sides first, so that every front face covers what is behind it
+        for (let x = 0; x < COLS; x++) {
+          const c = grid[y][x];
+          if (!c) continue;
+          const k = maskOf(c, x, y);
+          if (y === 0 || !grid[y - 1][x]) g.drawImage(sprites.get(c.mat, TOP, k, c.cheap), x * S, y * S - D);
+          if (x < COLS - 1 && !grid[y][x + 1]) g.drawImage(sprites.get(c.mat, SIDE, k, c.cheap), (x + 1) * S, y * S - D);
+        }
+      }
+      drawProps(g, grid, S, D, H);
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+        const c = grid[y][x];
+        if (!c) continue;
+        g.drawImage(sprites.get(c.mat, FRONT, maskOf(c, x, y), c.cheap), x * S, y * S);
+        if (c.illegal) drawIllegal(g, x, y);
+      }
+    });
+    stackKey = key;
+    stackOf = sprites;
+  }
+  ctx.drawPicture(stackPicture);
 
   if (state === 'flash') {
     ctx.fillStyle = 'rgba(255,255,255,' + (0.35 + 0.45 * Math.abs(Math.sin(now / 40))) + ')';
@@ -107,17 +153,44 @@ export function drawBoard(ctx, game, env, now) {
   }
 
   if (piece) {
-    const m = piece.m, spr = sprites[piece.mat][piece.cheap ? 1 : 0];
+    const m = piece.m, n = m.length;
     let gy = piece.y;
     if (ghost) while (!collides(m, piece.x, gy + 1)) gy++;
-    ctx.strokeStyle = 'rgba(255,255,255,.42)';
-    ctx.lineWidth = Math.max(1, S * 0.06);
-    for (let y = 0; y < m.length; y++) for (let x = 0; x < m.length; x++) {
-      if (!m[y][x]) continue;
-      if (gy !== piece.y && gy + y >= 0) ctx.strokeRect((piece.x + x) * S + 2, (gy + y) * S + 2, S - 4, S - 4);
-      if (piece.y + y >= 0) ctx.drawImage(spr, (piece.x + x) * S, (piece.y + y) * S);
+    // where it will land: the outline of the whole component, as if chalked on
+    if (gy !== piece.y) {
+      ctx.fillStyle = 'rgba(255,255,255,.07)';
+      ctx.strokeStyle = 'rgba(255,255,255,.62)';
+      ctx.lineWidth = Math.max(1.5, S * 0.045);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        if (!m[y][x] || gy + y < 0) continue;
+        const X = (piece.x + x) * S, Y = (gy + y) * S, k = shapeMask(m, x, y), i = S * 0.05;
+        ctx.fillRect(X, Y, S, S);
+        const l = k & 8 ? 0 : i, r = k & 2 ? S : S - i, t = k & 1 ? 0 : i, b = k & 4 ? S : S - i;
+        if (!(k & 1)) { ctx.moveTo(X + l, Y + i); ctx.lineTo(X + r, Y + i); }
+        if (!(k & 4)) { ctx.moveTo(X + l, Y + S - i); ctx.lineTo(X + r, Y + S - i); }
+        if (!(k & 8)) { ctx.moveTo(X + i, Y + t); ctx.lineTo(X + i, Y + b); }
+        if (!(k & 2)) { ctx.moveTo(X + S - i, Y + t); ctx.lineTo(X + S - i, Y + b); }
+      }
+      ctx.stroke();
+      ctx.lineCap = 'butt';
+    }
+    const v = env.view || piece;
+    drawRigging(ctx, m, v, S);
+    for (const front of [false, true]) {
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        if (!m[y][x]) continue;
+        const X = (v.x + x) * S, Y = (v.y + y) * S, k = shapeMask(m, x, y);
+        if (front) ctx.drawImage(sprites.get(piece.mat, FRONT, k, piece.cheap), X, Y);
+        else {
+          if (!(k & 1)) ctx.drawImage(sprites.get(piece.mat, TOP, k, piece.cheap), X, Y - D);
+          if (!(k & 2)) ctx.drawImage(sprites.get(piece.mat, SIDE, k, piece.cheap), X + S, Y - D);
+        }
+      }
     }
   }
+  if (env.fx) env.fx.draw(ctx, S);
 
   // the crane carries the finished floor onto the building
   if (game.lift) drawLift(ctx, game.lift, env, W);
@@ -131,12 +204,12 @@ export function drawBoard(ctx, game, env, now) {
       ctx.lineWidth = Math.max(2, S * 0.1);
       ctx.strokeRect(st.x * S + 1, st.y * S + 1, S - 2, S - 2);
     }
-    drawStork(-S * 2 + p * (st.x * S + S * 2.5), -S + p * (st.y * S + S * 0.2), Math.sin(now / 70));
+    drawStork(ctx, -S * 2 + p * (st.x * S + S * 2.5), -S + p * (st.y * S + S * 0.2), S * 0.75, Math.sin(now / 90));
   } else if (st.phase === 'active' && st.mat >= 0) {
     const p = 1 - st.t / TRICKS.stork.active;
     const bx = st.x * S + p * (W + S * 2 - st.x * S), by = st.y * S - p * (st.y * S + S * 2);
-    ctx.drawImage(sprites[st.mat][0], bx, by + S * 0.5, S * 0.8, S * 0.8);
-    drawStork(bx + S * 0.5, by, Math.sin(now / 70));
+    ctx.drawImage(sprites.get(st.mat, FRONT, 0, false), bx, by + S * 0.5, S * 0.8, S * 0.8);
+    drawStork(ctx, bx + S * 0.5, by, S * 0.75, Math.sin(now / 70));
   }
 
   // matatu
@@ -145,17 +218,7 @@ export function drawBoard(ctx, game, env, now) {
     const p = 1 - mt.t / TRICKS.matatu.active, len = S * 2.8;
     const x = mt.dir > 0 ? -len + p * (W + len) : W - p * (W + len);
     const y = Math.max(0, Math.min(ROWS - 1, mt.row)) * S + S * 0.1;
-    ctx.fillStyle = '#f4f1e8';
-    ctx.fillRect(x, y, len, S * 0.8);
-    ctx.fillStyle = '#f2c14e';
-    ctx.fillRect(x, y + S * 0.42, len, S * 0.16);
-    ctx.fillStyle = '#26324a';
-    for (let i = 0; i < 4; i++) ctx.fillRect(x + len * (0.08 + i * 0.23), y + S * 0.1, len * 0.17, S * 0.26);
-    ctx.fillStyle = '#1a1a1a';
-    ctx.beginPath();
-    ctx.arc(x + len * 0.22, y + S * 0.82, S * 0.15, 0, 6.3);
-    ctx.arc(x + len * 0.78, y + S * 0.82, S * 0.15, 0, 6.3);
-    ctx.fill();
+    drawMatatu(ctx, x, y - S * 0.22, len, S * 1.1, mt.dir, now);
   } else if (mt.phase === 'warn' && blink) {
     ctx.fillStyle = '#ffd64a';
     const ax = mt.dir > 0 ? S * 0.2 : W - S * 0.2, d = mt.dir;
@@ -170,15 +233,35 @@ export function drawBoard(ctx, game, env, now) {
     const fl = T.flood, raining = fl.phase !== 'idle';
     const rise = fl.phase === 'warn' ? 1 - fl.t / TRICKS.flood.warn : 0;
     const wh = S * (0.35 + rise * 0.65) + Math.sin(now / 300) * S * 0.06;
-    ctx.fillStyle = 'rgba(70,130,200,.38)';
-    ctx.fillRect(0, H - wh, W, wh);
-    ctx.fillStyle = 'rgba(200,225,255,.5)';
-    ctx.fillRect(0, H - wh, W, Math.max(1, S * 0.05));
-    if (raining) {
-      ctx.strokeStyle = 'rgba(190,215,255,.45)';
-      ctx.lineWidth = Math.max(1, S * 0.04);
+    const top = H - wh;
+    const water = ctx.createLinearGradient(0, top, 0, H);
+    water.addColorStop(0, 'rgba(150,128,92,.42)'); water.addColorStop(1, 'rgba(58,48,36,.78)'); // Nairobi River brown
+    // two layers of swell, the far one paler
+    for (let layer = 0; layer < 2; layer++) {
+      const lift0 = layer ? 0 : S * 0.10, sp = layer ? 420 : 650;
+      ctx.fillStyle = layer ? water : 'rgba(170,150,116,.35)';
       ctx.beginPath();
-      for (let i = 0; i < 36; i++) {
+      ctx.moveTo(0, H);
+      for (let i = 0; i <= 20; i++) {
+        const wx = (W * i) / 20;
+        ctx.lineTo(wx, top - lift0 + (Math.sin(i * 0.9 + now / sp) + 0.6 * Math.sin(i * 1.9 - now / (sp * 0.7))) * S * 0.045);
+      }
+      ctx.lineTo(W, H);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(240,232,214,.45)';
+    ctx.lineWidth = Math.max(1, S * 0.03);
+    ctx.beginPath();
+    for (let i = 0; i < 9; i++) {
+      const gx = ((i * 0.137 + now / 26000) % 1) * W, gyy = top + ((i * 0.37) % 1) * wh * 0.8 + S * 0.06;
+      ctx.moveTo(gx, gyy); ctx.lineTo(gx + S * (0.25 + (i % 3) * 0.15), gyy);
+    }
+    ctx.stroke();
+    if (raining) {
+      ctx.strokeStyle = 'rgba(205,220,240,.34)';
+      ctx.lineWidth = Math.max(1, S * 0.022);
+      ctx.beginPath();
+      for (let i = 0; i < 70; i++) {
         const rx = Math.random() * W, ry = Math.random() * H;
         ctx.moveTo(rx, ry); ctx.lineTo(rx - S * 0.15, ry + S * 0.7);
       }
@@ -223,9 +306,30 @@ export function drawBoard(ctx, game, env, now) {
   }
 }
 
+/** The falling piece hangs from the crane: a cable, the hook, and slings to its shoulders. */
+function drawRigging(ctx, m, v, S) {
+  const n = m.length;
+  let left = n, right = -1;
+  const topOf = (x) => { for (let y = 0; y < n; y++) if (m[y][x]) return y; return -1; };
+  for (let x = 0; x < n; x++) if (topOf(x) >= 0) { left = Math.min(left, x); right = Math.max(right, x); }
+  const lx = (v.x + left + 0.3) * S, rx = (v.x + right + 0.7) * S;
+  const ly = (v.y + topOf(left)) * S - S * 0.08, ry = (v.y + topOf(right)) * S - S * 0.08;
+  const cx = (lx + rx) / 2, hy = Math.min(ly, ry) - S * 0.75;
+  if (hy < 0) return; // still at the top: the hook is above the board
+  ctx.strokeStyle = 'rgba(170,178,188,.55)';
+  ctx.lineWidth = Math.max(1, S * 0.03);
+  ctx.beginPath();
+  ctx.moveTo(cx - S * 0.07, 0); ctx.lineTo(cx - S * 0.07, hy - S * 0.4);
+  ctx.moveTo(cx + S * 0.07, 0); ctx.lineTo(cx + S * 0.07, hy - S * 0.4);
+  ctx.moveTo(cx, hy); ctx.lineTo(lx, ly);
+  ctx.moveTo(cx, hy); ctx.lineTo(rx, ry);
+  ctx.stroke();
+  drawHook(ctx, cx, hy, S * 0.42);
+}
+
 /** The Next box: the shape the fundi says is coming, centred. */
 export function drawNext(nctx, N, next, sprites, SHAPES) {
-  if (!next || !sprites.length) return;
+  if (!next || !sprites) return;
   const sh = SHAPES[next.shown], n = sh.m.length;
   let minX = n, maxX = -1, minY = n, maxY = -1;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (sh.m[y][x]) {
@@ -233,9 +337,9 @@ export function drawNext(nctx, N, next, sprites, SHAPES) {
   }
   const w = maxX - minX + 1, h = maxY - minY + 1, c = Math.floor(N / 4.3);
   const ox = (N - w * c) / 2, oy = (N - h * c) / 2;
-  const spr = sprites[sh.mat][next.cheap && next.shown === next.key ? 1 : 0];
+  const cheap = next.cheap && next.shown === next.key;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (sh.m[y][x]) {
-    nctx.drawImage(spr, ox + (x - minX) * c, oy + (y - minY) * c, c, c);
+    nctx.drawImage(sprites.get(sh.mat, FRONT, shapeMask(sh.m, x, y), cheap), ox + (x - minX) * c, oy + (y - minY) * c, c, c);
   }
 }
 
@@ -260,7 +364,7 @@ function drawLift(ctx, L, env, W) {
   const r1 = site
     ? { x: site.x, w: site.w, h: L.n * site.fh, y: site.base - L.floorsAfter * site.fh }
     : { x: W * 0.35, w: W * 0.3, h: L.n * S * 0.4, y: -L.n * S * 2 };
-  const above = site ? { x: r1.x, w: r1.w, h: r1.h, y: Math.max(S * 1.2, Math.min(r1.y - S * 2, lifted.y)) } : r1;
+  const above = site ? { x: r1.x, w: r1.w, h: r1.h, y: Math.max(S * 2.4, Math.min(r1.y - S * 2, lifted.y)) } : r1;
 
   let r, fade;
   if (p < 0.12) { r = r0; fade = 1; }
@@ -274,39 +378,37 @@ function drawLift(ctx, L, env, W) {
   if (!site) fade *= 1 - clamp01((p - 0.5) / 0.5);          // gone off the top
   fade *= 1 - hold;                                         // becomes the storey drawn underneath
 
-  // the slab: each block keeps its material, squeezed to the building's size
+  // the floor: joined bays, with its deck and end wall so it reads as one solid storey
   ctx.globalAlpha = fade;
-  const cw = r.w / COLS, ch = r.h / L.rows.length;
-  for (let i = 0; i < L.rows.length; i++) {
-    const row = L.rows[i];
-    for (let x = 0; x < COLS; x++) {
-      if (row[x] < 0) continue;
-      ctx.drawImage(sprites[row[x]][0], r.x + x * cw, r.y + i * ch, cw + 0.5, ch + 0.5);
-    }
+  const ch = r.h / L.rows.length, dx = r.w * 0.022, dy = dx * 0.8;
+  if (p >= 0.12) {
+    ctx.fillStyle = '#c9c3b6';
+    ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.x + dx, r.y - dy); ctx.lineTo(r.x + r.w + dx, r.y - dy); ctx.lineTo(r.x + r.w, r.y); ctx.fill();
+    ctx.fillStyle = '#5d5b58';
+    ctx.beginPath(); ctx.moveTo(r.x + r.w, r.y); ctx.lineTo(r.x + r.w + dx, r.y - dy); ctx.lineTo(r.x + r.w + dx, r.y - dy + r.h); ctx.lineTo(r.x + r.w, r.y + r.h); ctx.fill();
+    L.rows.forEach((row, i) => drawStorey(ctx, sprites, row, r.x, r.y + i * ch, r.w, ch));
   }
 
-  // cable, slings and hook, hanging from the crane's trolley above the board
-  const cx = r.x + r.w / 2;
-  const sling = Math.max(S * 0.8, Math.min(r.w * 0.22, S * 2));
-  let hookY;
-  if (p < 0.12) hookY = lerp(-S, r.y - sling, easeOut(p / 0.12)); // coming down for it
-  else if (hold > 0) hookY = lerp(r.y - sling, -S, easeInOut(hold)); // and going back up
-  else hookY = r.y - sling;
-  const attached = p >= 0.1 && hold === 0;
-  ctx.globalAlpha = Math.max(fade, hold > 0 ? 0.6 * (1 - hold) : 0);
-  ctx.strokeStyle = '#1f2126';
-  ctx.lineWidth = Math.max(2, S * 0.08);
+  // a whole floor hangs level from a spreader beam: hook, slings to the beam, chains down to the deck
+  const cx = r.x + r.w / 2, u = Math.max(S * 0.3, (S * r.w) / W);
+  const beamY = r.y - u * 0.75, half = r.w * 0.42, reach = u * 1.9;
+  let up = 0;
+  if (p < 0.12) up = (r.y + S) * (1 - easeOut(p / 0.12)); // coming down for it
+  else if (hold > 0) up = (r.y + S) * easeInOut(hold);     // and going back up
+  const by = beamY - up, hookY = by - reach;
+  ctx.globalAlpha = hold > 0 ? 0.6 * (1 - hold) : fade;
+  ctx.strokeStyle = '#8a929c';
+  ctx.lineWidth = Math.max(1.5, u * 0.05);
   ctx.beginPath();
-  ctx.moveTo(cx, 0); ctx.lineTo(cx, hookY);
-  if (attached) {
-    ctx.moveTo(cx, hookY); ctx.lineTo(r.x + r.w * 0.06, r.y);
-    ctx.moveTo(cx, hookY); ctx.lineTo(r.x + r.w * 0.94, r.y);
-  }
+  ctx.moveTo(cx - u * 0.1, 0); ctx.lineTo(cx - u * 0.1, hookY - u * 0.7);
+  ctx.moveTo(cx + u * 0.1, 0); ctx.lineTo(cx + u * 0.1, hookY - u * 0.7);
+  ctx.moveTo(cx, hookY); ctx.lineTo(cx - half * 0.8, by);
+  ctx.moveTo(cx, hookY); ctx.lineTo(cx + half * 0.8, by);
+  for (let i = 0; i < 6; i++) { const px = cx - half + (half * 2 * i) / 5; ctx.moveTo(px, by); ctx.lineTo(px, r.y - up); }
   ctx.stroke();
-  ctx.fillStyle = '#e9c33f';
-  ctx.fillRect(cx - S * 0.6, 0, S * 1.2, S * 0.3);                    // trolley
-  ctx.fillRect(cx - S * 0.22, hookY - S * 0.34, S * 0.44, S * 0.34); // hook block
-  ctx.fillStyle = '#1f2126';
-  ctx.fillRect(cx - S * 0.22, hookY - S * 0.08, S * 0.44, S * 0.08);
+  ctx.fillStyle = '#d8a520'; ctx.fillRect(cx - half - u * 0.1, by - u * 0.1, half * 2 + u * 0.2, u * 0.2);
+  ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(cx - half - u * 0.1, by - u * 0.1, half * 2 + u * 0.2, u * 0.05);
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(cx - half - u * 0.1, by + u * 0.05, half * 2 + u * 0.2, u * 0.05);
+  drawHook(ctx, cx, hookY, u * 0.7);
   ctx.globalAlpha = 1;
 }

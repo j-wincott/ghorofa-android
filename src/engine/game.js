@@ -58,6 +58,8 @@ export function createGame({ settings, store, hooks = {}, random = Math.random }
   let T = {};
   let shake = 0, shakeFor = 1;
   let lockT = 0, lockMoves = 0;
+  let storeys = []; // the finished floors, lowest first: each a row of materials, -1 where cheap cement fell out
+  let laid = 0; // numbers each piece as it sets, so the drawing knows which cells are one component
   let lastKey = null, sameCount = 0;
   let overlayFn = null, overlayCache = null, overlayLang = null;
   let lift = null; // { rows: [[mat or -1, ...]], n, floorsAfter, t } while the crane carries a floor
@@ -176,6 +178,7 @@ export function createGame({ settings, store, hooks = {}, random = Math.random }
   function lock() {
     const m = piece.m;
     let above = false;
+    laid++;
     for (let y = 0; y < m.length; y++) {
       for (let x = 0; x < m.length; x++) {
         if (!m[y][x]) continue;
@@ -186,6 +189,7 @@ export function createGame({ settings, store, hooks = {}, random = Math.random }
           cheap: piece.cheap,
           illegal: T.kanjo.phase === 'active' && T.kanjo.col === gx,
           loose: false,
+          id: laid,
         };
       }
     }
@@ -238,6 +242,7 @@ export function createGame({ settings, store, hooks = {}, random = Math.random }
     const n = fullRows.length;
     floors += n;
     totalFloors += n;
+    if (lift) storeys.push(...lift.rows.slice().reverse());
     score += 100 * n * n * (chain + 1);
     // Several floors at once get their own name, sound, shake and reward.
     const tier = { name: tr('clear' + Math.min(n, CLEARS.length)) };
@@ -395,7 +400,8 @@ export function createGame({ settings, store, hooks = {}, random = Math.random }
         if (grid[0].some(Boolean)) { gameOver('overFlood'); return; }
         grid.shift();
         const gap = (random() * COLS) | 0, row = [];
-        for (let x = 0; x < COLS; x++) row.push(x === gap ? null : { mat: MUD, cheap: false, illegal: false, loose: false });
+        laid++;
+        for (let x = 0; x < COLS; x++) row.push(x === gap ? null : { mat: MUD, cheap: false, illegal: false, loose: false, id: laid });
         grid.push(row);
         for (let i = 0; i < 3 && piece && collides(piece.m, piece.x, piece.y); i++) piece.y--;
         if (T.stork.phase === 'warn') T.stork.y--;
@@ -455,6 +461,7 @@ export function createGame({ settings, store, hooks = {}, random = Math.random }
     if (random() < STING_CHANCE) {
       floors = Math.max(0, floors - 1);
       totalFloors = Math.max(0, totalFloors - 1);
+      storeys.pop();
       score = Math.max(0, score - STING_FINE);
       sfx('demolish');
       addShake(220);
@@ -499,6 +506,7 @@ export function createGame({ settings, store, hooks = {}, random = Math.random }
     piece = null;
     grid = null;
     floors = 0;
+    storeys = [];
     resetTricks();
     h.scene();
     showOverlay(() => ({
@@ -514,6 +522,7 @@ export function createGame({ settings, store, hooks = {}, random = Math.random }
   function startLevel() {
     lift = null;
     floors = 0;
+    storeys = [];
     grid = [];
     for (let y = 0; y < ROWS; y++) grid.push(new Array(COLS).fill(null));
     kitu = Math.max(kitu, 1);
@@ -691,6 +700,7 @@ export function createGame({ settings, store, hooks = {}, random = Math.random }
     get shake() { return shake; },
     get celebration() { return celebration; },
     get lift() { return lift; },
+    get storeys() { return storeys; },
     get penthouses() { return penthouses; },
     get shakeFor() { return shakeFor; },
     // for tests and the debug console

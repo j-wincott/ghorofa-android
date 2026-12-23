@@ -1,7 +1,7 @@
 // A small stand-in for the browser's CanvasRenderingContext2D, drawn with Skia.
-// It covers exactly the calls the web game's drawing code uses, so that code
-// could be carried over almost line for line.
-import { Skia, PaintStyle, StrokeJoin, TileMode, BlendMode, matchFont } from '@shopify/react-native-skia';
+// It covers the calls the web game's drawing code uses, plus a soft-edge blur
+// (`blur`) for shadows, glows and dust.
+import { Skia, PaintStyle, StrokeJoin, StrokeCap, TileMode, BlendMode, BlurStyle, FilterMode, MipmapMode, matchFont } from '@shopify/react-native-skia';
 
 const TAU = Math.PI * 2;
 const DEG = 180 / Math.PI;
@@ -70,6 +70,8 @@ export class Ctx2D {
     this.strokeStyle = '#000';
     this.lineWidth = 1;
     this.lineJoin = 'miter';
+    this.lineCap = 'butt';
+    this.blur = 0;
     this.textAlign = 'start';
     this.textBaseline = 'alphabetic';
     this.font = '10px sans-serif';
@@ -89,17 +91,21 @@ export class Ctx2D {
 
   // ---------- state ----------
   save() {
-    this.stack.push([this.fillStyle, this.strokeStyle, this.lineWidth, this.lineJoin, this.textAlign, this.textBaseline, this.font, this.dash, this.globalAlpha]);
+    this.stack.push([this.fillStyle, this.strokeStyle, this.lineWidth, this.lineJoin, this.textAlign, this.textBaseline, this.font, this.dash, this.globalAlpha, this.lineCap, this.blur]);
     this.c.save();
   }
   restore() {
     const s = this.stack.pop();
-    if (s) [this.fillStyle, this.strokeStyle, this.lineWidth, this.lineJoin, this.textAlign, this.textBaseline, this.font, this.dash, this.globalAlpha] = s;
+    if (s) [this.fillStyle, this.strokeStyle, this.lineWidth, this.lineJoin, this.textAlign, this.textBaseline, this.font, this.dash, this.globalAlpha, this.lineCap, this.blur] = s;
     this.c.restore();
   }
   setLineDash(arr) { this.dash = arr && arr.length ? arr : null; }
   translate(x, y) { this.c.translate(x, y); }
   scale(x, y) { this.c.scale(x, y); }
+  rotate(rad) { this.c.rotate(rad * DEG, 0, 0); }
+  skew(sx, sy) { this.c.skew(sx, sy); }
+  clipRect(x, y, w, h) { this.c.clipRect(Skia.XYWHRect(x, y, w, h), 1, true); }
+  clip() { this.c.clipPath(this.pb.build(), 1, true); }
   setTransform() { /* only ever used to reset; pictures start fresh each frame */ }
 
   _fill() {
@@ -107,8 +113,11 @@ export class Ctx2D {
     if (typeof s === 'string') { p.setShader(null); p.setColor(parseColor(s)); }
     else { p.setColor(parseColor('#000')); p.setShader(s.toShader()); }
     this._alpha(p, typeof s === 'string');
+    this._soften(p);
     return p;
   }
+  // soft edges, by this many pixels; 0 is sharp
+  _soften(p) { p.setMaskFilter(this.blur > 0 ? Skia.MaskFilter.MakeBlur(BlurStyle.Normal, this.blur, true) : null); }
   // globalAlpha fades whatever is drawn next
   _alpha(p, solid) {
     if (this.globalAlpha >= 1) return;
@@ -119,7 +128,9 @@ export class Ctx2D {
     if (typeof s === 'string') { p.setShader(null); p.setColor(parseColor(s)); }
     else { p.setColor(parseColor('#000')); p.setShader(s.toShader()); }
     this._alpha(p, typeof s === 'string');
+    this._soften(p);
     p.setStrokeWidth(this.lineWidth);
+    p.setStrokeCap(this.lineCap === 'round' ? StrokeCap.Round : StrokeCap.Butt);
     p.setStrokeJoin(this.lineJoin === 'round' ? StrokeJoin.Round : this.lineJoin === 'bevel' ? StrokeJoin.Bevel : StrokeJoin.Miter);
     p.setPathEffect(this.dash ? Skia.PathEffect.MakeDash(this.dash.length % 2 ? this.dash.concat(this.dash) : this.dash, 0) : null);
     return p;
@@ -143,6 +154,9 @@ export class Ctx2D {
   closePath() { this.pb.close(); }
   moveTo(x, y) { this.pb.moveTo(x, y); }
   lineTo(x, y) { this.pb.lineTo(x, y); }
+  quadraticCurveTo(cx, cy, x, y) { this.pb.quadTo(cx, cy, x, y); }
+  bezierCurveTo(ax, ay, bx, by, x, y) { this.pb.cubicTo(ax, ay, bx, by, x, y); }
+  roundRect(x, y, w, h, r) { this.pb.addRRect({ rect: Skia.XYWHRect(x, y, w, h), rx: r, ry: r }); }
   arc(x, y, r, a0, a1) {
     if (a1 - a0 >= TAU - 1e-3) this.pb.addCircle(x, y, r);
     else this.pb.arcToOval(Skia.XYWHRect(x - r, y - r, r * 2, r * 2), a0 * DEG, (a1 - a0) * DEG, false);
@@ -153,11 +167,16 @@ export class Ctx2D {
   stroke() { this.c.drawPath(this.pb.build(), this._stroke()); }
 
   // ---------- images ----------
+  /** img is an image, or one sprite of a sheet: { sheet, x, y, w, h }. */
   drawImage(img, x, y, w, h) {
-    const iw = img.width(), ih = img.height();
+    const cut = !!img.sheet;
+    const iw = cut ? img.w : img.width(), ih = cut ? img.h : img.height();
     this.imagePaint.setAlphaf(this.globalAlpha);
-    this.c.drawImageRect(img, Skia.XYWHRect(0, 0, iw, ih), Skia.XYWHRect(x, y, w ?? iw, h ?? ih), this.imagePaint);
+    this.c.drawImageRectOptions(cut ? img.sheet : img, Skia.XYWHRect(cut ? img.x : 0, cut ? img.y : 0, iw, ih), Skia.XYWHRect(x, y, w ?? iw, h ?? ih), FilterMode.Linear, MipmapMode.None, this.imagePaint);
   }
+
+  /** Replays drawing recorded earlier with recordPicture(). */
+  drawPicture(picture) { this.c.drawPicture(picture); }
 
   // ---------- text ----------
   fillText(text, x, y, maxWidth) {
@@ -183,13 +202,22 @@ export class Ctx2D {
   }
 }
 
-/** Draws into an offscreen surface and returns the result as an image. */
+/**
+ * Draws into an offscreen surface and returns the result as an image.
+ * It draws on the GPU, because the material shaders are far too slow without it,
+ * then copies the result to ordinary memory so that any thread can show it.
+ */
 export function renderToImage(w, h, draw) {
-  const surface = Skia.Surface.Make(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+  const iw = Math.max(1, Math.round(w)), ih = Math.max(1, Math.round(h));
+  const surface = Skia.Surface.MakeOffscreen(iw, ih) || Skia.Surface.Make(iw, ih);
   if (!surface) return null;
   draw(new Ctx2D(surface.getCanvas()));
   surface.flush();
-  return surface.makeImageSnapshot();
+  const shot = surface.makeImageSnapshot();
+  const image = shot.makeNonTextureImage() || shot;
+  if (image !== shot) shot.dispose();
+  surface.dispose();
+  return image;
 }
 
 /** Records drawing as a picture, which a <Picture> element can show. */

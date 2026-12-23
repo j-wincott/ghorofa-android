@@ -254,6 +254,8 @@ test('the crane carries a finished floor, and the city redraws when it lands', (
   for (let i = 0; i < 200 && g.lift; i++) g.update(16);
   assert.equal(g.lift, null);
   assert.ok(scenes > before, 'city redrawn on landing');
+  assert.equal(g.storeys.length, g.floors, 'every finished floor is kept for the building');
+  assert.deepEqual(g.storeys[0], [2, 2, 2, 2, 2, 2, 2, 2, 2, -1], 'as the player built it');
 });
 
 console.log(`\n${passed} passed`);

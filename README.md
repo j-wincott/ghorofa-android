@@ -2,7 +2,7 @@
 
 **Build Nairobi, one floor at a time.** A falling-block building game where the city fights back.
 
-This is the native Android version of [Ghorofa](https://github.com/j-wincott/ghorofa) (play the web version at <https://ghorofa.vercel.app>). It has the same rules, districts, tricks and art, rebuilt in React Native so it runs as a real Android app.
+This is the native Android version of [Ghorofa](https://github.com/j-wincott/ghorofa) (play the web version at <https://ghorofa.vercel.app>). It has the same rules, districts and tricks, rebuilt in React Native so it runs as a real Android app, with its own realistic look: lit materials, a modelled Nairobi skyline and a building that goes up the way real ones do.
 
 Free. No ads. No in-app purchases. No tracking. Works offline. Ghorofa is a Jwincott game, open source under the MIT License.
 
@@ -29,7 +29,7 @@ Free. No ads. No in-app purchases. No tracking. Works offline. Ghorofa is a Jwin
 |---|---|
 | `src/engine/constants.js` | Materials, shapes, tricks and districts. Most tuning happens here. |
 | `src/engine/game.js` | The rules: movement, locking, collapse, chains, tricks, menus. No drawing or sound, so it runs under Node too. |
-| `src/gfx/` | Drawing. `ctx2d.js` gives Skia the same drawing calls as a browser canvas, so the art code is copied from the web game. |
+| `src/gfx/` | Drawing. `materials.js` holds a shader for each building material, `bays.js` the window, door and slab that make each block one bay of a floor, `sprites.js` the painted blocks, `city.js` the sky, the fronts of the background buildings and the ground, `scene.js` the skyline and your building, `props.js` the matatu, boda, stork and crane hook, `fx.js` dust and sparks. `ctx2d.js` gives Skia the drawing calls of a browser canvas. |
 | `src/ui/` | HUD, on-screen buttons, overlays and settings. |
 | `src/GameScreen.js` | The game loop, layout, touch gestures, Back button and pausing. |
 | `src/audio.js` | Sound effects and music. |
@@ -72,7 +72,7 @@ Leaving the app pauses the game and stops the sound.
 - **Bribes are a gamble.** One bribe in four is an undercover sting: the kanjo still leaves, but the fine costs you a finished floor.
 - **Name your building** from the menu. The name goes on your site sign and on your share card.
 - **Share my building**: when a district ends, share a picture of your building in its district with your score.
-- **The crane carries every finished floor** out of the board and sets it on top of your building, which gains the storey as it lands.
+- **The crane carries every finished floor** out of the board and sets it on top of your building, which gains the storey as it lands. The floor you see in the building is the row you filled, block for block.
 - **Your building has a name from the start**, a random one like "Kamau Heights". Change it from the menu, or roll another with the dice.
 - **English, Kiswahili and Français.** Picked on first launch (the phone's language is preselected) and changeable in Settings. The Swahili game words stay in every language. All text is in `src/i18n.js`. The Kiswahili and French were written by Claude: have a native speaker read them before release.
 
@@ -110,7 +110,7 @@ Both go through the Play Store, so nothing about the player leaves the phone (`s
 
 ## Keeping it in step with the web game
 
-The rules and art started as a copy of the web game's `game.js`. When you change a rule or a timing there, make the same change in `src/engine/` here, and run `npm test`.
+The rules started as a copy of the web game's `game.js`; the art here is this app's own. When you change a rule or a timing there, make the same change in `src/engine/` here, and run `npm test`.
 
 ## Join in
 
